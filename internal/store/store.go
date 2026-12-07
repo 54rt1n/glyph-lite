@@ -281,11 +281,10 @@ func (s *Store) Put(g Glyph, expected int) (Glyph, error) {
 		if expected != 0 {
 			return g, ErrConflict
 		}
-		var b [16]byte
-		if _, e = rand.Read(b[:]); e != nil {
+		g.ID, e = s.newGlyphIDLocked(rand.Reader, nil)
+		if e != nil {
 			return g, e
 		}
-		g.ID = hex.EncodeToString(b[:])
 	}
 	p, e := s.path(g.ID)
 	if e != nil {

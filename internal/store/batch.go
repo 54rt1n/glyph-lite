@@ -3,7 +3,6 @@ package store
 import (
 	"bytes"
 	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -79,6 +78,10 @@ func (s *Store) Batch(g Graph) (BatchResult, error) {
 	}
 	defer unlock()
 	now := time.Now().UTC()
+	reserved := map[string]bool{}
+	for _, n := range g.Etch {
+		reserved[n.ID] = true
+	}
 	for _, n := range g.Etch {
 		if n.ID != "" {
 			if _, ok := out.Aliases[n.ID]; ok {
@@ -92,17 +95,11 @@ func (s *Store) Batch(g Graph) (BatchResult, error) {
 				}
 			}
 		}
-		var b [16]byte
-		if _, e = rand.Read(b[:]); e != nil {
+		id, e := s.newGlyphIDLocked(rand.Reader, reserved)
+		if e != nil {
 			return out, e
 		}
-		id := hex.EncodeToString(b[:])
-		if _, e = s.getLocked(id); !os.IsNotExist(e) {
-			return out, fmt.Errorf("generated ID collision or read error")
-		}
-		if _, e = os.Lstat(filepath.Join(s.Dir, "deleted", id+".json")); !os.IsNotExist(e) {
-			return out, fmt.Errorf("generated ID was deleted")
-		}
+		reserved[id] = true
 		node := Glyph{Version: 1, ID: id, Revision: 1, Body: n.Body, Summary: n.Summary, Type: n.Type, Starred: n.Starred, Tags: n.Tags, Refs: []Ref(n.Refs), Created: now, Updated: now}
 		if e = validateGlyph(node, id); e != nil {
 			return out, e

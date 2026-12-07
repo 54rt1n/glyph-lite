@@ -15,27 +15,32 @@ import (
 )
 
 const Help = `gl — dependency-free project memory
+
 Usage: gl [--json] COMMAND [flags] [arguments]
-  init                              create .glyph-lite here
-  etch [TEXT|-|--graph FILE]                      write a glyph (stdin accepted)
+
+Commands:
+  init                               create .glyph-lite here
+  etch [TEXT|-|--graph FILE]         write a glyph (stdin accepted)
   amend ID [TEXT] --revision N       patch a glyph with compare-and-swap
   show ID [--facet body]             read one glyph
-  list [--tag TAG] [--facet pin]      recent or filtered glyphs
+  list [--tag TAG] [--facet pin]     recent or filtered glyphs
   ask QUERY [--facet pin]            BM25 keyword search
   context [--tag TAG]                counts, starred focus, recent/standing pins
-  link SRC DST [DST...] --as REL              create a typed edge
+  link SRC DST [DST...] --as REL     create a typed edge
   related ID [--depth N]             traverse incoming/outgoing links
-  forget ID --revision N            delete a glyph
-  deleted                           list retained deletions and revisions
+  forget ID --revision N             delete a glyph
+  deleted                            list retained deletions and revisions
   restore ID --revision N            restore with a new revision
   purge ID --revision N              remove retained body; reserve its ID
   reindex [--force]                  refresh cache; force rereads all content
-  doctor [--repair]                 validate sources; clean orphan links/temp files
-  export                            export a portable JSON bundle
+  doctor [--repair]                  validate sources; clean orphan links/temp files
+  export                             export a portable JSON bundle
   import FILE|-                      import into a new store (no init first)
-  ontology                          topics, concepts, articles and reviewed imports
-  skill [--markdown]                print agent usage instructions
-Use gl COMMAND --help for flags. -- ends flag parsing.
+  ontology                           topics, concepts, articles and reviewed imports
+  skill [--markdown]                 print agent usage instructions
+
+Use gl COMMAND --help for flags.
+Use -- to end flag parsing and treat remaining values as arguments.
 `
 
 type array []string
@@ -101,7 +106,7 @@ func (a *app) run(args []string) error {
 		return e
 	}
 	if args[0] == "--version" {
-		_, e := fmt.Fprintln(a.out, "gl 0.1.0")
+		_, e := fmt.Fprintln(a.out, "gl 0.1.1")
 		return e
 	}
 	cmd := args[0]
@@ -174,13 +179,23 @@ func (a *app) run(args []string) error {
 	if flags["ref"] {
 		fs.Var(&refs, "ref", "kind:target (repeatable; +/- for amend)")
 	}
+	if cmd == "etch" {
+		fs.Lookup("summary").Usage = "one-line summary"
+		fs.Lookup("star").Usage = "star the new glyph"
+		fs.Lookup("tag").Usage = "tag (repeatable)"
+		fs.Lookup("ref").Usage = "kind:target (repeatable)"
+	}
 	opts, pos, e := splitFlags(fs, args[1:])
 	if e != nil {
 		return e
 	}
 	if e = fs.Parse(opts); e != nil {
 		if errors.Is(e, flag.ErrHelp) {
-			fmt.Fprintf(a.out, "Usage: gl %s [flags] [arguments]\n", cmd)
+			if cmd == "etch" {
+				fmt.Fprint(a.out, etchHelp)
+			} else {
+				fmt.Fprintf(a.out, "Usage: gl %s [flags] [arguments]\n", cmd)
+			}
 			fs.SetOutput(a.out)
 			fs.PrintDefaults()
 		}
