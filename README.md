@@ -76,7 +76,7 @@ Run in the project where you want memory:
 
 ```bash
 gl init                         # create .glyph-lite/
-gl skill --markdown             # print a complete SKILL.md
+gl skill                        # print a complete SKILL.md
 
 # Record a decision. etch prints its ID.
 decision_id=$(gl etch --type decision --tag storage --star \
@@ -105,7 +105,10 @@ For later edits, read the current revision with `gl show ID --json` and pass it 
 `--revision N`. If another agent has changed the record, reread and reconcile.
 
 Bodies also accept stdin. Add `--json` to commands, or set `GL_FORMAT=json`, for
-machine-readable output. `gl COMMAND --help` lists that command's flags.
+machine-readable output. `gl COMMAND --help` or `gl help COMMAND` explains usage
+and flags, including nested commands such as `gl help ontology sources add`.
+New glyph IDs start at `g-xxxx` and lengthen only after collisions; new edge IDs
+use `e-xxxxxxxx`.
 
 ## Commands
 
@@ -126,7 +129,8 @@ machine-readable output. `gl COMMAND --help` lists that command's flags.
 | `gl doctor` | Check the store; `--repair` cleans orphan links and temporary files |
 | `gl reindex` | Refresh caches; `--force` rereads all glyph and edge content |
 | `gl export` / `gl import` | Transfer active memory and workflow state as JSON |
-| `gl skill [--markdown]` | Print the current agent instructions or a complete SKILL.md |
+| `gl skill [--markdown]` | Print the complete agent SKILL.md |
+| `gl completion SHELL` | Generate bash, zsh, fish, or PowerShell completion |
 
 Read facets are `id → pin → card → body → neighborhood`; `raw` exposes the full
 record as JSON. Tags describe the topic, refs point outside the graph, and links

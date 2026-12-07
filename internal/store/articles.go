@@ -2,12 +2,15 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"glyph-lite/internal/articles"
 	"os"
 	"path/filepath"
 	"sort"
 )
+
+var ErrArticleSource = errors.New("invalid article source")
 
 type articleRegistry struct {
 	Version  int      `json:"version"`
@@ -82,12 +85,12 @@ func (s *Store) ArticleSources(cwd string, paths []string, action string) ([]art
 	for _, p := range paths {
 		key, e := articles.CanonicalPath(rootPath, cwd, p)
 		if e != nil {
-			return nil, e
+			return nil, fmt.Errorf("%w: %v", ErrArticleSource, e)
 		}
 		if action == "add" {
 			src := articles.Inspect(root, key)
 			if src.Status != "ready" {
-				return nil, fmt.Errorf("article %s: %s", key, src.Status)
+				return nil, fmt.Errorf("%w: article %s: %s", ErrArticleSource, key, src.Status)
 			}
 			set[key] = true
 		} else if action == "remove" {
@@ -97,7 +100,7 @@ func (s *Store) ArticleSources(cwd string, paths []string, action string) ([]art
 		}
 	}
 	if len(set) > articles.MaxSources {
-		return nil, fmt.Errorf("at most %d article sources", articles.MaxSources)
+		return nil, fmt.Errorf("%w: at most %d article sources", ErrArticleSource, articles.MaxSources)
 	}
 	next := []string{}
 	for p := range set {

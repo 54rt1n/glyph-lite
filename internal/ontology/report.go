@@ -5,8 +5,6 @@ import (
 	"slices"
 	"strings"
 	"unicode"
-
-	"unicode/utf8"
 )
 
 type Page[T any] struct {
@@ -364,9 +362,6 @@ func SafeText(s string) string {
 	}, s)
 }
 
-// Width counts runes; lite deliberately avoids a terminal-width dependency.
-func Width(s string) int { return utf8.RuneCountInString(s) }
-
 func Clip(s string, width int) string {
 	s = SafeText(s)
 	if Width(s) <= width {
@@ -377,12 +372,6 @@ func Clip(s string, width int) string {
 	}
 	head, _ := splitWidth(s, width-3)
 	return head + "..."
-}
-
-func splitWidth(s string, width int) (string, string) {
-	r := []rune(s)
-	n := min(max(0, width), len(r))
-	return string(r[:n]), string(r[n:])
 }
 
 func Wrap(s string, width int) []string {

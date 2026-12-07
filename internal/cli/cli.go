@@ -37,7 +37,9 @@ Commands:
   export                             export a portable JSON bundle
   import FILE|-                      import into a new store (no init first)
   ontology                           topics, concepts, articles and reviewed imports
-  skill [--markdown]                 print agent usage instructions
+  skill [--markdown]                 print the complete agent SKILL.md
+  completion SHELL                   generate shell completion
+  completion SHELL                   generate shell completion
 
 Use gl COMMAND --help for flags.
 Use -- to end flag parsing and treat remaining values as arguments.
@@ -49,17 +51,26 @@ func (a *array) String() string     { return strings.Join(*a, ",") }
 func (a *array) Set(s string) error { *a = append(*a, s); return nil }
 
 type app struct {
-	dir      string
-	in       io.Reader
-	out, err io.Writer
-	json     bool
+	dir             string
+	in              io.Reader
+	out, err        io.Writer
+	json            bool
+	ontologyCommand bool
 }
 
 func Execute(args []string, dir string, in io.Reader, out, errout io.Writer) int {
-	a := app{dir: dir, in: in, out: out, err: errout, json: os.Getenv("GL_FORMAT") == "json" || os.Getenv("GLYPH_FORMAT") == "json"}
+	a := app{dir: dir, in: in, out: out, err: errout, json: strings.EqualFold(os.Getenv("GL_FORMAT"), "json") || strings.EqualFold(os.Getenv("GLYPH_FORMAT"), "json")}
 	if e := a.run(args); e != nil {
 		if errors.Is(e, flag.ErrHelp) {
 			return 0
+		}
+		if a.ontologyCommand {
+			if a.json || requestedJSON(args) {
+				_ = a.emit(map[string]any{"status": "error", "error": map[string]string{"code": ontologyErrorCode(e), "message": e.Error()}})
+			} else {
+				fmt.Fprintln(errout, "gl:", e)
+			}
+			return 1
 		}
 		if a.json {
 			code := "invalid_request"
@@ -101,22 +112,30 @@ func (a *app) run(args []string) error {
 		}
 		args = args[1:]
 	}
-	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {
+	if len(args) > 1 && args[0] == "help" {
+		return a.run(append(append([]string{}, args[1:]...), "--help"))
+	}
+	if len(args) == 0 || args[0] == "help" || args[0] == "--help" || args[0] == "-h" {
 		_, e := fmt.Fprint(a.out, Help)
 		return e
 	}
-	if args[0] == "--version" {
-		_, e := fmt.Fprintln(a.out, "gl 0.1.1")
+	if args[0] == "--version" || args[0] == "-v" {
+		_, e := fmt.Fprintln(a.out, "gl 0.1.2")
 		return e
 	}
 	cmd := args[0]
+	if cmd == "__complete" {
+		return a.complete(args[1:])
+	}
+	if cmd == "completion" {
+		return a.completion(args[1:])
+	}
 	if cmd == "ontology" {
+		a.ontologyCommand = true
 		return a.ontology(args[1:])
 	}
-	allowed := map[string]string{
-		"init": "", "export": "", "import": "", "etch": "summary s type t star tag ref graph", "amend": "summary s type t star unstar tag ref append revision", "show": "facet", "list": "facet tag type t star since until today limit", "ask": "facet tag type t since until today limit", "context": "tag budget verbose", "link": "as", "related": "facet depth direction limit", "forget": "revision", "restore": "revision", "purge": "revision", "deleted": "", "reindex": "force", "skill": "markdown", "doctor": "repair",
-	}
-	names, ok := allowed[cmd]
+
+	names, ok := commandFlags[cmd]
 	if !ok {
 		return fmt.Errorf("unknown command %q", cmd)
 	}
@@ -172,6 +191,7 @@ func (a *app) run(args []string) error {
 	boolean("repair", &repair, "remove dangling links and abandoned temporary files")
 	boolean("force", &force, "rebuild every cache entry")
 	boolean("verbose", &verbose, "include context inventory")
+	boolean("v", &verbose, "verbose alias")
 	boolean("markdown", &markdown, "emit a complete SKILL.md")
 	if flags["tag"] {
 		fs.Var(&tags, "tag", "tag (repeatable for etch; +/- for amend)")
@@ -194,10 +214,9 @@ func (a *app) run(args []string) error {
 			if cmd == "etch" {
 				fmt.Fprint(a.out, etchHelp)
 			} else {
-				fmt.Fprintf(a.out, "Usage: gl %s [flags] [arguments]\n", cmd)
+				fmt.Fprint(a.out, coreHelp(cmd))
 			}
-			fs.SetOutput(a.out)
-			fs.PrintDefaults()
+			printFlags(a.out, fs, "")
 		}
 		return e
 	}
@@ -222,10 +241,7 @@ func (a *app) run(args []string) error {
 		if a.json {
 			return a.emit(map[string]string{"instructions": AgentInstructions, "skill": AgentSkill})
 		}
-		instructions := AgentInstructions
-		if markdown {
-			instructions = AgentSkill
-		}
+		instructions := AgentSkill
 		_, e = fmt.Fprint(a.out, instructions)
 		return e
 	}
@@ -315,9 +331,17 @@ func (a *app) run(args []string) error {
 				return e
 			}
 			if a.json {
-				return a.emit(result)
+				return a.emit(graphAck(result))
 			}
-			return a.render("pin", result.Glyphs)
+			if e = a.render("pin", result.Glyphs); e != nil {
+				return e
+			}
+			for _, edge := range result.Links {
+				if _, e = fmt.Fprintf(a.out, "%s -%s-> %s\n", edge.Src, safe(edge.Rel), edge.Dst); e != nil {
+					return e
+				}
+			}
+			return nil
 		}
 		var g store.Glyph
 		expected := 0
@@ -344,6 +368,7 @@ func (a *app) run(args []string) error {
 		} else if e = need(0, 1); e != nil {
 			return e
 		}
+		oldBody, oldSummary := g.Body, g.Summary
 		if cmd == "etch" || len(bodyArgs) > 0 {
 			body, e := a.body(bodyArgs)
 			if e != nil {
@@ -413,9 +438,21 @@ func (a *app) run(args []string) error {
 			return e
 		}
 		if a.json {
-			return a.emit(shape("card", g))
+			ack := writeAck(g)
+			if cmd == "amend" {
+				ack["body_changed"] = oldBody != g.Body
+				ack["summary_changed"] = oldSummary != g.Summary
+				if appendBody {
+					ack["appended"] = true
+				}
+			}
+			return a.emit(ack)
 		}
-		_, e = fmt.Fprintln(a.out, g.ID)
+		if cmd == "amend" {
+			_, e = fmt.Fprintln(a.out, "amended", g.ID)
+		} else {
+			_, e = fmt.Fprintln(a.out, g.ID)
+		}
 		return e
 	case "show":
 		if e = need(1, 1); e != nil {
@@ -577,9 +614,6 @@ func (a *app) run(args []string) error {
 		if e != nil {
 			return e
 		}
-		if facet == "neighborhood" {
-			return errors.New("neighborhood requires show or related")
-		}
 		tag, e := singleTag(tags)
 		if e != nil {
 			return e
@@ -604,7 +638,7 @@ func (a *app) run(args []string) error {
 		if !f.Until.IsZero() && !f.Since.IsZero() && !f.Since.Before(f.Until) {
 			return errors.New("since must be before until")
 		}
-		gs, total, e := s.Query(query, f, facet == "body" || facet == "raw")
+		gs, total, e := s.Query(query, f, facet == "body" || facet == "raw" || facet == "neighborhood")
 		if e != nil {
 			return e
 		}
@@ -616,6 +650,13 @@ func (a *app) run(args []string) error {
 			}
 			out[key] = shapes(facet, gs)
 			return a.emit(out)
+		}
+		if len(gs) == 0 {
+			if cmd == "ask" {
+				fmt.Fprintln(a.err, "no matches — try broader terms, or `gl list` for recent glyphs")
+			} else {
+				fmt.Fprintln(a.err, "no glyphs match — `gl etch \"…\"` to write the first one")
+			}
 		}
 		if len(gs) < total {
 			fmt.Fprintf(a.err, "showing %d of %d; raise --limit\n", len(gs), total)
@@ -637,9 +678,17 @@ func splitFlags(fs *flag.FlagSet, args []string) (opts, pos []string, err error)
 		}
 		name := strings.TrimLeft(strings.SplitN(a, "=", 2)[0], "-")
 		if name == "h" || name == "help" {
-			return []string{"-h"}, nil, nil
+			return []string{"-h"}, pos, nil
 		}
 		f := fs.Lookup(name)
+		if f == nil && strings.HasPrefix(a, "-") && !strings.HasPrefix(a, "--") && len(a) > 2 {
+			short := a[1:2]
+			if short == "s" || short == "t" {
+				if candidate := fs.Lookup(short); candidate != nil {
+					f, name, a = candidate, short, "-"+short+"="+a[2:]
+				}
+			}
+		}
 		if f == nil {
 			return nil, nil, fmt.Errorf("unknown flag --%s", name)
 		}

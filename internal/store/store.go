@@ -308,6 +308,7 @@ func (s *Store) Put(g Glyph, expected int) (Glyph, error) {
 	if strings.TrimSpace(g.Body) == "" {
 		return g, errors.New("empty body")
 	}
+	normalizeMetadata(&g)
 	g.Summary = strings.TrimSpace(g.Summary)
 	if strings.ContainsAny(g.Summary, "\r\n") {
 		return g, errors.New("summary must be one line")
@@ -360,33 +361,8 @@ func (s *Store) Link(src, dst, rel string) error {
 	if strings.TrimSpace(rel) == "" {
 		return errors.New("empty relation")
 	}
-	unlock, e := s.lock()
-	if e != nil {
-		return e
-	}
-	defer unlock()
-	if _, e = s.getLocked(src); e != nil {
-		return e
-	}
-	if _, e = s.getLocked(dst); e != nil {
-		return e
-	}
-	edge := Edge{Src: src, Dst: dst, Rel: rel}
-	path := filepath.Join(s.Dir, "links", edgeID(edge)+".json")
-	if b, err := os.ReadFile(path); err == nil {
-		var existing Edge
-		if err = decodeJSON(b, &existing); err != nil {
-			return err
-		}
-		if !validEdge(existing) || edgeID(existing) != edgeID(edge) {
-			return fmt.Errorf("invalid existing edge")
-		}
-		return nil
-	} else if !os.IsNotExist(err) {
-		return err
-	}
-	edge.Created = time.Now().UTC()
-	return atomicJSON(path, edge)
+	_, err := s.Batch(Graph{Link: []GraphLink{{Src: src, Dst: dst, As: rel}}})
+	return err
 }
 
 // Fold all Unicode simple-fold equivalents to the same representative.

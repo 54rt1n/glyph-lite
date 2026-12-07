@@ -34,9 +34,9 @@ func (a *app) ontology(args []string) error {
 	}
 	if e = fs.Parse(opts); e != nil {
 		if errors.Is(e, flag.ErrHelp) {
-			fmt.Fprintln(a.out, "Usage: gl ontology [show TERM|inventory|export|validate FILE|apply FILE|sources add/remove/list|articles] [flags]")
-			fs.SetOutput(a.out)
-			fs.PrintDefaults()
+			if err := ontologyHelp(a.out, fs, pos); err != nil {
+				return err
+			}
 		}
 		return e
 	}
@@ -45,8 +45,8 @@ func (a *app) ontology(args []string) error {
 		sub = pos[0]
 		pos = pos[1:]
 	}
-	allowed := map[string]string{"overview": "limit offset connections view tag untagged all-tags", "show": "limit offset connections", "inventory": "limit after body", "export": "", "validate": "review", "apply": "review", "sources": "", "articles": "limit offset"}
-	flags, ok := allowed[sub]
+
+	flags, ok := ontologyFlags[sub]
 	if !ok {
 		return fmt.Errorf("unknown ontology command %q", sub)
 	}
@@ -80,7 +80,7 @@ func (a *app) ontology(args []string) error {
 	}
 	s, e := store.Find(a.dir)
 	if e != nil {
-		return e
+		return ontologyOperationError(e)
 	}
 	switch sub {
 	case "inventory":
@@ -89,7 +89,7 @@ func (a *app) ontology(args []string) error {
 		}
 		inv, e := s.OntologyInventory(*after, *limit, *body)
 		if e != nil {
-			return e
+			return ontologyOperationError(e)
 		}
 		return a.emit(inv)
 	case "export":
@@ -98,7 +98,7 @@ func (a *app) ontology(args []string) error {
 		}
 		p, e := s.ExportOntology()
 		if e != nil {
-			return e
+			return ontologyOperationError(e)
 		}
 		return a.emit(p)
 	case "apply", "validate":
@@ -107,12 +107,12 @@ func (a *app) ontology(args []string) error {
 		}
 		r, close, e := a.openInput(pos[0])
 		if e != nil {
-			return e
+			return ontologyOperationError(e)
 		}
 		defer close()
 		result, e := s.ApplyOntology(r, *review, sub == "validate")
 		if e != nil {
-			return e
+			return ontologyOperationError(e)
 		}
 		if a.json {
 			return a.emit(result)
@@ -133,11 +133,29 @@ func (a *app) ontology(args []string) error {
 		}
 		srcs, e := s.ArticleSources(a.dir, paths, action)
 		if e != nil {
+			return ontologyOperationError(e)
+		}
+		if action != "list" {
+			canonical := make([]string, 0, len(paths))
+			root, _ := filepath.Abs(filepath.Dir(s.Dir))
+			cwd, _ := filepath.Abs(a.dir)
+			for _, path := range paths {
+				key, err := articles.CanonicalPath(root, cwd, path)
+				if err != nil {
+					return err
+				}
+				canonical = append(canonical, key)
+			}
+			if a.json {
+				return a.emit(map[string]any{"status": action, "paths": canonical})
+			}
+			_, e = fmt.Fprintf(a.out, "article sources: %s %d path(s)\n", action, len(canonical))
 			return e
 		}
 		if a.json {
-			return a.emit(map[string]any{"status": action, "sources": srcs})
+			return a.emit(map[string]any{"status": "registered", "sources": srcs})
 		}
+		fmt.Fprintf(a.out, "Registered article files (%d; not compiled here)\n", len(srcs))
 		for _, src := range srcs {
 			fmt.Fprintf(a.out, "%s [%s]\n", ontology.SafeText(src.Path), src.Status)
 		}
@@ -148,7 +166,7 @@ func (a *app) ontology(args []string) error {
 		}
 		idx, rev, e := s.EnsureArticles()
 		if e != nil {
-			return e
+			return commandError{"compile_error", e}
 		}
 		r := idx.Report(rev, "articles", "", *offset, *limit)
 		if a.json {
@@ -173,7 +191,7 @@ func (a *app) ontology(args []string) error {
 		q := store.TopicQuery{Tag: *tag, TagSet: tagSet, Untagged: *untagged, AllTags: *all, GlyphID: term, Offset: *offset, Limit: *limit, Connections: *connections}
 		r, e := s.AuthoredTopics(q)
 		if e != nil {
-			return e
+			return ontologyOperationError(e)
 		}
 		if term != "" && r.EntryCount > 0 || term == "" && (r.GlyphCount > 0 || tagSet || *untagged || *all) {
 			if term != "" && *offset != 0 {
@@ -188,20 +206,19 @@ func (a *app) ontology(args []string) error {
 	}
 	r, e := s.OntologyReport(term, *offset, *limit)
 	if e != nil {
-		return e
+		return ontologyOperationError(e)
 	}
 	idx, rev, e := s.EnsureArticles()
 	if e != nil {
-		return e
+		return commandError{"compile_error", e}
 	}
 	if term != "" && r.Status == "not_found" {
 		ar := idx.Report(rev, "show", term, *offset, *limit)
+		if ar.Status == "not_found" {
+			return commandError{"unknown_concept", fmt.Errorf("no concept or article term matches %q", term)}
+		}
 		if a.json {
 			return a.emit(ar)
-		}
-		if ar.Status == "not_found" {
-			fmt.Fprintln(a.out, "No concept or article term matches", ontology.SafeText(term))
-			return nil
 		}
 		printArticleReport(a.out, ar, true)
 		return nil
@@ -211,7 +228,7 @@ func (a *app) ontology(args []string) error {
 		if a.json {
 			return a.emit(struct {
 				ontology.Report
-				Articles articles.Report `json:"articles"`
+				Articles articles.Report `json:"article_ontology"`
 			}{r, ar})
 		}
 		printOntology(a.out, r)

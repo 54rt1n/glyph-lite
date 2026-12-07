@@ -3,7 +3,9 @@ package cli
 import (
 	"fmt"
 	"glyph-lite/internal/store"
+	"sort"
 	"strings"
+	"time"
 	"unicode"
 )
 
@@ -93,33 +95,100 @@ func textGlyph(f string, g store.Glyph) string {
 	if f == "id" {
 		return g.ID
 	}
+	if f == "body" || f == "neighborhood" {
+		head := fmt.Sprintf("%s r%d", g.ID, g.Revision)
+		if g.Starred {
+			head = "★ " + head
+		}
+		if g.Type != "" {
+			head += "  " + g.Type
+		}
+		head += "  etched " + g.Created.Format("2006-01-02 15:04")
+		if !g.Updated.Equal(g.Created) {
+			head += "  amended " + g.Updated.Format("2006-01-02 15:04")
+		}
+		out := head + "\n\n"
+		if g.Summary != "" {
+			out += "summary: " + g.Summary + "\n\n"
+		}
+		out += strings.TrimSpace(g.Body)
+		if len(g.Tags) > 0 {
+			out += "\n\ntags: " + strings.Join(g.Tags, ", ")
+		}
+		if len(g.Refs) > 0 {
+			out += "\nrefs:"
+		}
+		for _, r := range g.Refs {
+			out += "\n  " + r.Kind + ":" + r.Target
+			if r.Label != "" {
+				out += " (" + r.Label + ")"
+			}
+		}
+		return safe(out)
+	}
 	head := fmt.Sprintf("%s r%d", g.ID, g.Revision)
 	if g.Starred {
-		head += " *"
+		head = "★ " + head
 	}
 	if g.Type != "" {
 		head += " [" + g.Type + "]"
 	}
+	if g.Rel != "" {
+		head += " ←" + g.Rel + "→"
+	}
 	head += " " + line(g)
+	if len(g.Refs) > 0 {
+		head += fmt.Sprintf(" ↗%d", len(g.Refs))
+	}
 	if g.Score > 0 {
 		head += fmt.Sprintf(" [%.3f]", g.Score)
 	}
 	if f == "pin" {
 		return safe(head)
 	}
-	body := g.Body
-	if f == "card" {
-		body = truncate(strings.TrimSpace(body), 200)
-	}
-	out := head + "\n" + body
 	if len(g.Tags) > 0 {
-		out += "\ntags: " + strings.Join(g.Tags, ", ")
+		head += "\n    tags: " + strings.Join(g.Tags, ", ")
 	}
 	for _, r := range g.Refs {
-		out += "\nref: " + r.Kind + ":" + r.Target
+		head += "\n    ref: " + r.Kind + ":" + truncate(r.Target, 40)
+		if r.Label != "" {
+			head += " (" + r.Label + ")"
+		}
 	}
-	return safe(out)
+	preview := truncate(strings.TrimSpace(g.Body), 200)
+	if len([]rune(preview)) > 72 || g.Summary != "" && preview != g.Summary {
+		head += "\n    " + preview
+	}
+	return safe(head)
 }
+
+func writeAck(g store.Glyph) map[string]any {
+	ack := shape("pin", g).(map[string]any)
+	if len(g.Tags) > 0 {
+		ack["tags"] = g.Tags
+	}
+	return ack
+}
+func graphAck(result store.BatchResult) map[string]any {
+	glyphs := make([]any, 0, len(result.Glyphs))
+	aliases := make([]string, 0, len(result.Aliases))
+	for alias := range result.Aliases {
+		aliases = append(aliases, alias)
+	}
+	sort.Strings(aliases)
+	for _, g := range result.Glyphs {
+		ack := writeAck(g)
+		for _, alias := range aliases {
+			if result.Aliases[alias] == g.ID && alias != g.ID {
+				ack["alias"] = alias
+				break
+			}
+		}
+		glyphs = append(glyphs, ack)
+	}
+	return map[string]any{"glyphs": glyphs, "links": result.Links, "aliases": result.Aliases}
+}
+
 func (a *app) render(f string, gs []store.Glyph) error {
 	for _, g := range gs {
 		if f == "raw" {
@@ -150,18 +219,67 @@ func (a *app) traverse(s *store.Store, id string, depth, limit int, direction, f
 	if t.Truncated {
 		fmt.Fprintln(a.err, "traversal truncated; raise --limit")
 	}
-	if e = a.render(facet, t.Nodes); e != nil {
+	if len(t.Edges) == 0 && depth > 0 && !t.Truncated {
+		fmt.Fprintf(a.err, "no links yet — `gl link %s <other-id> --as related`\n", id)
+	}
+	if facet == "id" || facet == "raw" {
+		return a.render(facet, t.Nodes)
+	}
+	rootFacet, childFacet := facet, facet
+	if facet == "neighborhood" {
+		rootFacet, childFacet = "body", "pin"
+	}
+	if _, e = fmt.Fprintln(a.out, textGlyph(rootFacet, t.Nodes[0])); e != nil {
 		return e
 	}
-	if facet != "id" {
-		for _, edge := range t.Edges {
-			if _, e = fmt.Fprintf(a.out, "%s -%s-> %s\n", edge.Src, safe(edge.Rel), edge.Dst); e != nil {
-				return e
+	if facet == "neighborhood" && len(t.Edges) > 0 {
+		fmt.Fprintln(a.out, "\nneighbors:")
+	}
+	byID := map[string]store.Glyph{}
+	children := map[string][]store.WalkEdge{}
+	for _, g := range t.Nodes {
+		byID[g.ID] = g
+	}
+	for _, edge := range t.Edges {
+		children[edge.From] = append(children[edge.From], edge)
+	}
+	var writeChildren func(string, string) error
+	writeChildren = func(from, prefix string) error {
+		for i, edge := range children[from] {
+			connector, continuation := "├─", "│  "
+			if i == len(children[from])-1 {
+				connector, continuation = "└─", "   "
+			}
+			arrow := "→"
+			if edge.Direction == "in" {
+				arrow = "←"
+			}
+			g := byID[edge.To]
+			g.Rel = ""
+			rendered := textGlyph(childFacet, g)
+			if edge.Repeat {
+				rendered += "  ↩"
+			}
+			for j, line := range strings.Split(rendered, "\n") {
+				lead := prefix + continuation + "  "
+				if j == 0 {
+					lead = prefix + connector + " " + safe(edge.Rel) + " " + arrow + " "
+				}
+				if _, err := fmt.Fprintln(a.out, lead+line); err != nil {
+					return err
+				}
+			}
+			if !edge.Repeat {
+				if err := writeChildren(edge.To, prefix+continuation); err != nil {
+					return err
+				}
 			}
 		}
+		return nil
 	}
-	return nil
+	return writeChildren(id, "")
 }
+
 func (a *app) context(s *store.Store, tag string, budget int, verbose bool) error {
 	stats, focus, recent, e := s.Context(tag)
 	if e != nil {
@@ -174,34 +292,73 @@ func (a *app) context(s *store.Store, tag string, budget int, verbose bool) erro
 	if a.json {
 		return a.emit(map[string]any{"stats": stats, "focus": shapes("pin", focus), key: shapes("pin", recent)})
 	}
-	lines := []string{fmt.Sprintf("%d glyphs, %d links, %d references; %d starred", stats.Glyphs, stats.Edges, stats.Refs, stats.FocusTotal)}
-	for _, g := range focus {
-		lines = append(lines, "focus: "+textGlyph("pin", g))
+	header := "glyph store"
+	if tag != "" {
+		header += " [tag " + safe(tag) + "]"
 	}
-	for _, g := range recent {
-		lines = append(lines, key+": "+textGlyph("pin", g))
+	header += fmt.Sprintf(": %d glyphs · %d edges", stats.Glyphs, stats.Edges)
+	if !stats.LastEtch.IsZero() {
+		header += " · last etch " + humanAgo(stats.LastEtch)
 	}
+	if _, e = fmt.Fprintln(a.out, header); e != nil {
+		return e
+	}
+	words := len(strings.Fields(header))
 	if verbose {
+		fmt.Fprintf(a.out, "inventory: %d refs · today %d · this week %d\n", stats.Refs, stats.Today, stats.ThisWeek)
 		for _, c := range stats.ByType {
-			lines = append(lines, fmt.Sprintf("type %s: %d", safe(c.Type), c.Count))
-		}
-		for _, c := range stats.TopTags {
-			lines = append(lines, fmt.Sprintf("tag %s: %d", safe(c.Tag), c.Count))
+			fmt.Fprintf(a.out, "type %s: %d\n", safe(c.Type), c.Count)
 		}
 	}
-	words := 0
-	for i, l := range lines {
-		n := len(strings.Fields(l))
-		if budget > 0 && words+n > budget {
-			fmt.Fprintf(a.err, "context truncated: %d lines omitted; raise --budget\n", len(lines)-i)
-			break
+	if verbose || tag != "" {
+		label := "top tags"
+		if tag != "" {
+			label = "co-tags"
 		}
-		if _, e = fmt.Fprintln(a.out, l); e != nil {
-			return e
+		if len(stats.TopTags) > 0 {
+			parts := []string{}
+			for _, c := range stats.TopTags {
+				parts = append(parts, fmt.Sprintf("%s(%d)", safe(c.Tag), c.Count))
+			}
+			fmt.Fprintf(a.out, "%s: %s\n", label, strings.Join(parts, " · "))
 		}
-		words += n
 	}
-	return nil
+	for _, section := range []struct {
+		name   string
+		glyphs []store.Glyph
+	}{{"focus", focus}, {key, recent}} {
+		if len(section.glyphs) == 0 {
+			continue
+		}
+		fmt.Fprintln(a.out, section.name+":")
+		for i, g := range section.glyphs {
+			l := "  " + textGlyph("pin", g)
+			n := len(strings.Fields(l))
+			if budget > 0 && words+n > budget && i > 0 {
+				fmt.Fprintf(a.err, "context truncated: %d %s glyphs omitted; raise --budget\n", len(section.glyphs)-i, section.name)
+				break
+			}
+			if _, e = fmt.Fprintln(a.out, l); e != nil {
+				return e
+			}
+			words += n
+		}
+	}
+	_, e = fmt.Fprintln(a.out, "run `gl skill` for full usage.")
+	return e
+}
+func humanAgo(t time.Time) string {
+	d := time.Since(t)
+	switch {
+	case d < time.Minute:
+		return "just now"
+	case d < time.Hour:
+		return fmt.Sprintf("%dm ago", int(d.Minutes()))
+	case d < 24*time.Hour:
+		return fmt.Sprintf("%dh ago", int(d.Hours()))
+	default:
+		return fmt.Sprintf("%dd ago", int(d.Hours()/24))
+	}
 }
 
 const AgentInstructions = `Use gl for durable project memory in .glyph-lite.

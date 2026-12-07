@@ -136,7 +136,25 @@ func (s *Store) Traverse(id string, depth, limit int, direction string, full boo
 		if direction != "out" {
 			edges = append(edges, idx.Incoming[n.id]...)
 		}
-		sort.Strings(edges)
+		sort.Slice(edges, func(i, j int) bool {
+			a, b := idx.Edges[edges[i]], idx.Edges[edges[j]]
+			if !a.Created.Equal(b.Created) {
+				return a.Created.Before(b.Created)
+			}
+			if (a.Src == n.id) != (b.Src == n.id) {
+				return a.Src == n.id
+			}
+			if a.Src != b.Src {
+				return a.Src < b.Src
+			}
+			if a.Dst != b.Dst {
+				return a.Dst < b.Dst
+			}
+			if a.Rel != b.Rel {
+				return a.Rel < b.Rel
+			}
+			return publicEdgeID(a) < publicEdgeID(b)
+		})
 		for _, eid := range edges {
 			if visitedEdges[eid] {
 				continue

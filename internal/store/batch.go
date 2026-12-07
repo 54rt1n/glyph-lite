@@ -80,9 +80,10 @@ func (s *Store) Batch(g Graph) (BatchResult, error) {
 	now := time.Now().UTC()
 	reserved := map[string]bool{}
 	for _, n := range g.Etch {
-		reserved[n.ID] = true
+		reserved[strings.TrimSpace(n.ID)] = true
 	}
 	for _, n := range g.Etch {
+		n.ID = strings.TrimSpace(n.ID)
 		if n.ID != "" {
 			if _, ok := out.Aliases[n.ID]; ok {
 				return out, fmt.Errorf("duplicate alias %q", n.ID)
@@ -95,12 +96,20 @@ func (s *Store) Batch(g Graph) (BatchResult, error) {
 				}
 			}
 		}
-		id, e := s.newGlyphIDLocked(rand.Reader, reserved)
-		if e != nil {
-			return out, e
+		id := n.ID
+		if !validID(id) {
+			id, e = s.newGlyphIDLocked(rand.Reader, reserved)
+			if e != nil {
+				return out, e
+			}
+		} else if _, err := os.Lstat(filepath.Join(s.Dir, "deleted", id+".json")); err == nil {
+			return out, fmt.Errorf("glyph %s was deleted; create a new ID", id)
+		} else if !os.IsNotExist(err) {
+			return out, err
 		}
 		reserved[id] = true
-		node := Glyph{Version: 1, ID: id, Revision: 1, Body: n.Body, Summary: n.Summary, Type: n.Type, Starred: n.Starred, Tags: n.Tags, Refs: []Ref(n.Refs), Created: now, Updated: now}
+		node := Glyph{Version: 1, ID: id, Revision: 1, Body: strings.TrimSpace(n.Body), Summary: strings.TrimSpace(n.Summary), Type: n.Type, Starred: n.Starred, Tags: n.Tags, Refs: []Ref(n.Refs), Created: now, Updated: now}
+		normalizeMetadata(&node)
 		if e = validateGlyph(node, id); e != nil {
 			return out, e
 		}
@@ -114,6 +123,30 @@ func (s *Store) Batch(g Graph) (BatchResult, error) {
 		added[n.ID] = true
 	}
 	edges := map[string]bool{}
+	publicIDs := map[string]bool{}
+	if len(g.Link) > 0 {
+		files, err := os.ReadDir(filepath.Join(s.Dir, "links"))
+		if err != nil {
+			return out, err
+		}
+		for _, file := range files {
+			if !strings.HasSuffix(file.Name(), ".json") {
+				continue
+			}
+			data, err := readRegularFile(filepath.Join(s.Dir, "links", file.Name()))
+			if err != nil {
+				return out, err
+			}
+			var edge Edge
+			if err = decodeJSON(data, &edge); err != nil {
+				return out, err
+			}
+			if !validEdge(edge) || edgeID(edge)+".json" != file.Name() {
+				return out, fmt.Errorf("invalid edge %s", file.Name())
+			}
+			publicIDs[publicEdgeID(edge)] = true
+		}
+	}
 	resolve := func(id string) (string, error) {
 		if v, ok := out.Aliases[id]; ok {
 			return v, nil
@@ -164,6 +197,12 @@ func (s *Store) Batch(g Graph) (BatchResult, error) {
 			edge = existing
 		} else if !os.IsNotExist(e) {
 			return out, e
+		} else {
+			edge.ID, e = newEdgeID(rand.Reader, publicIDs)
+			if e != nil {
+				return out, e
+			}
+			publicIDs[edge.ID] = true
 		}
 		out.Links = append(out.Links, edge)
 	}

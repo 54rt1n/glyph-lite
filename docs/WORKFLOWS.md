@@ -16,8 +16,10 @@ models, embeddings, or third-party modules are involved.
 ```
 
 Save as `graph.json`, then run `gl etch --graph graph.json --json`. The response
-contains new glyphs, links, and the caller-alias-to-stored-ID mapping. Aliases are
-local to the batch; link endpoints can also name existing IDs. Repeated aliases,
+contains compact glyph acknowledgments (`id`, `line`, `revision`, and `alias`
+when remapped), links, and the caller-alias-to-stored-ID mapping. An unused valid
+`g-xxxx` ID is preserved; other aliases are local to the batch. Link endpoints
+can also name existing IDs. Repeated aliases,
 missing endpoints, invalid references and empty bodies fail before publication.
 Refs accept `"kind:target"` strings or `{ "kind":..., "target":... }` objects.
 `--graph -` reads stdin; it cannot combine with individual etch field flags.

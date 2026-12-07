@@ -85,14 +85,14 @@ a quiescent source store.
 
 ## Updating scripts and skills
 
-Automation written for original Glyph should account for these output differences.
+Glyph Lite 0.1.2 restores these original Glyph CLI contracts while adding revisions.
 
 | Workflow | Original Glyph | Glyph Lite |
 |---|---|---|
-| Etch or amend acknowledgment | `line` and, for amend, change indicators | A card with `preview`, `revision`, and timestamps |
-| Missing `ontology show` target | Exit 1 with `unknown_concept` | Exit 0 with `status: "not_found"` in the JSON report |
-| Article supplement on the concepts overview | `article_ontology` | `articles` |
-| `skill` in a terminal | Complete SKILL.md | Plain instructions by default. Use `gl skill --markdown` for a complete SKILL.md. |
+| Etch or amend acknowledgment | `line` and, for amend, change indicators | The same acknowledgment fields, plus `revision` |
+| Missing `ontology show` target | Exit 1 with `unknown_concept` | Exit 1 with `unknown_concept`; JSON errors on stdout |
+| Article supplement on the concepts overview | `article_ontology` | `article_ontology` |
+| `skill` in a terminal | Complete SKILL.md | Complete SKILL.md (`--markdown` remains accepted) |
 | `skill --json` | `skill` | `skill` contains the complete SKILL.md and `instructions` contains the plain text. |
 
 Read the current glyph revision before amend or forget and supply it with

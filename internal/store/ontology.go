@@ -20,6 +20,7 @@ import (
 var ErrOntologyProposal = errors.New("invalid ontology proposal")
 var ErrOntologyStale = errors.New("stale ontology input")
 var ErrOntologyRevision = errors.New("ontology revision conflict")
+var ErrOntologyCompile = errors.New("ontology compilation failed")
 
 type OntologyInventory struct {
 	Version   int                    `json:"version"`
@@ -349,7 +350,7 @@ func (s *Store) OntologyReport(term string, offset, limit int) (ontology.Report,
 		if cached.Version != ontology.LocalCompilerVersion || cached.Index.Corpus != inv.Corpus {
 			local, e := ontology.CompileLocal(context.Background(), inv.Corpus, inv.Sources)
 			if e != nil {
-				return ontology.Report{}, e
+				return ontology.Report{}, fmt.Errorf("%w: %v", ErrOntologyCompile, e)
 			}
 			cached.Index = local
 			cached.Revision++
