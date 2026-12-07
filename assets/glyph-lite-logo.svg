@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="240" viewBox="0 0 800 240" role="img" aria-labelledby="title desc">
+  <title id="title">Glyph Lite</title>
+  <desc id="desc">A connected, angular G inside an orbital ring, beside a block-letter ASCII Glyph Lite wordmark. Fine embossed scrollwork decorates the dark background. Files, links, and memory.</desc>
+  <defs>
+    <linearGradient id="surface" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#15232e"/>
+      <stop offset="1" stop-color="#0b1018"/>
+    </linearGradient>
+    <linearGradient id="glyph" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#b9f6ec"/>
+      <stop offset="1" stop-color="#6dbbdf"/>
+    </linearGradient>
+    <clipPath id="panel"><rect width="800" height="240" rx="24"/></clipPath>
+    <path id="scrollwork" d="
+      M-12 30H258c24 0 30 24 54 24h365c26 0 32-26 58-26h77
+      M-12 38H252c24 0 30 24 54 24h335c18 0 26-12 26-24 0-16-24-16-24-2 0 8 12 10 15 3
+      M296 47h274c17 0 23-14 16-23-8-10-23-4-19 7 2 6 10 6 12 1
+      M323 54c-17 0-23-14-16-23 8-10 23-4 19 7-2 6-10 6-12 1
+      M-12 210h270c24 0 30-24 54-24h365c26 0 32 26 58 26h77
+      M-12 202h264c24 0 30-24 54-24h335c18 0 26 12 26 24 0 16-24 16-24 2 0-8 12-10 15-3
+      M296 193h274c17 0 23 14 16 23-8 10-23 4-19-7 2-6 10-6 12-1
+      M323 186c-17 0-23 14-16 23 8 10 23 4 19-7-2-6-10-6-12-1
+      M19 58v23c0 16 17 20 17 39s-17 23-17 39v23
+      M27 63v18c0 16 17 20 17 39s-17 23-17 39v18
+      M781 58v23c0 16-17 20-17 39s17 23 17 39v23
+      M773 63v18c0 16-17 20-17 39s17 23 17 39v18"/>
+  </defs>
+  <rect width="800" height="240" rx="24" fill="url(#surface)"/>
+  <rect x=".5" y=".5" width="799" height="239" rx="23.5" fill="none" stroke="#293c49"/>
+  <g clip-path="url(#panel)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1">
+    <use href="#scrollwork" stroke="#02070c" opacity=".65"/>
+    <use href="#scrollwork" transform="translate(0 1)" stroke="#66818c" opacity=".20"/>
+  </g>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="133" cy="120" r="77" stroke="#294552" stroke-width="1.5"/>
+    <path d="M86 59a77 77 0 0 1 94 0M86 181a77 77 0 0 0 94 0" stroke="url(#glyph)" stroke-width="2"/>
+    <path d="M29 120h27m154 0h31" stroke="#426473" stroke-width="1.5"/>
+    <path d="m116 72 22 50-44 24m44-24 10 46" stroke="#355563" stroke-width="1.5"/>
+    <path d="m169 88-21-16h-32L94 94v52l22 22h32l22-22v-24h-32" stroke="url(#glyph)" stroke-width="5"/>
+  </g>
+  <g fill="#b9f6ec">
+    <circle cx="116" cy="72" r="4.5"/>
+    <circle cx="94" cy="146" r="4.5"/>
+    <circle cx="148" cy="168" r="4.5"/>
+    <circle cx="138" cy="122" r="5"/>
+    <circle cx="56" cy="120" r="3.5"/>
+    <circle cx="210" cy="120" r="3.5"/>
+  </g>
+  <g aria-label="Glyph Lite">
+    <text xml:space="preserve" fill="#eff7fb" font-family="DejaVu Sans Mono, ui-monospace, monospace" font-size="10" font-weight="400" letter-spacing="0">
+      <tspan x="273" y="86">  ____   _      __   __  ____    _   _     _       ___   _____   _____ </tspan>
+      <tspan x="273" y="98"> / ___| | |     \ \ / / |  _ \  | | | |   | |     |_ _| |_   _| | ____|</tspan>
+      <tspan x="273" y="110">| |  _  | |      \ V /  | |_| | | |_| |   | |      | |    | |   |  _|  </tspan>
+      <tspan x="273" y="122">| |_| | | |___    | |   |  __/  |  _  |   | |___   | |    | |   | |___ </tspan>
+      <tspan x="273" y="134"> \____| |_____|   |_|   |_|     |_| |_|   |_____| |___|   |_|   |_____|</tspan>
+    </text>
+  </g>
+  <text x="277" y="170" fill="#91b6c7" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13" letter-spacing="2.1">FILES / LINKS / MEMORY</text>
+  <rect x="675" y="149" width="76" height="32" rx="8" fill="#111f28" stroke="#294552"/>
+  <text x="689" y="170" fill="#b9f6ec" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="16">&gt; gl</text>
+</svg>

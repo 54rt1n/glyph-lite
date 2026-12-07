@@ -1,0 +1,8 @@
+Glyph Lite — dependency-free local graph memory for agents
+Licensed under the Apache License, Version 2.0. See LICENSE.
+
+Glyph — local graph memory for agents
+Copyright © 2026 Martin Bukowski (@54rt1n)
+
+Glyph-lite adapts Glyph ontology/article code for JSON storage, lexical-only
+search, and standard-library text rendering. Modified December 2026.

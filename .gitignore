@@ -1,0 +1,10 @@
+/bin/
+.codedb/
+.glyph-lite-create.lock
+.glyph-lite-import-*/
+.glyph-lite/cache/
+.glyph-lite/.lock
+.glyph-lite/**/.tmp-*
+
+.glyph-migration-*/
+codedb.snapshot
