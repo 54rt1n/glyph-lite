@@ -1,17 +1,20 @@
-package cli
+package main
 
 import (
 	"fmt"
+	"glyph-lite/internal/commandmeta"
+	"io"
+	"os"
 	"slices"
 	"sort"
 	"strings"
 )
 
-// Completion scripts ask the CLI for command/flag candidates so they stay in
-// sync with help. Shells retain their own filesystem completion fallback.
-func (a *app) completion(args []string) error {
+// Completion scripts ask this utility for command/flag candidates. Command
+// metadata is shared with gl to stay in sync with help. Shells retain their own filesystem completion fallback.
+func completion(out io.Writer, args []string) error {
 	if len(args) == 0 || slices.Contains(args, "--help") || slices.Contains(args, "-h") {
-		_, err := fmt.Fprintln(a.out, "Usage: gl completion bash|zsh|fish|powershell\n\nPrint a shell completion script. Source it in your shell or save it in its completion directory.")
+		_, err := fmt.Fprintln(out, "Usage: gl-completion bash|zsh|fish|powershell\n\nPrint a shell completion script. Source it in your shell or save it in its completion directory.")
 		return err
 	}
 	if len(args) != 1 {
@@ -21,12 +24,12 @@ func (a *app) completion(args []string) error {
 	if !ok {
 		return fmt.Errorf("unsupported shell %q (bash, zsh, fish, powershell)", args[0])
 	}
-	_, err := fmt.Fprint(a.out, script)
+	_, err := fmt.Fprint(out, script)
 	return err
 }
-func (a *app) complete(args []string) error {
+func complete(out io.Writer, args []string) error {
 	for _, candidate := range completionCandidates(args) {
-		if _, err := fmt.Fprintln(a.out, candidate); err != nil {
+		if _, err := fmt.Fprintln(out, candidate); err != nil {
 			return err
 		}
 	}
@@ -86,9 +89,9 @@ func completionCandidates(args []string) []string {
 			if key == "" {
 				key = "overview"
 			}
-			flags += " " + ontologyFlags[key]
+			flags += " " + commandmeta.OntologyFlags[key]
 		} else {
-			flags += " " + commandFlags[cmd]
+			flags += " " + commandmeta.CoreFlags[cmd]
 		}
 		for _, f := range strings.Fields(flags) {
 			if len(f) > 1 {
@@ -98,16 +101,14 @@ func completionCandidates(args []string) []string {
 			}
 		}
 	} else if cmd == "" || cmd == "help" {
-		for name := range commandFlags {
+		for name := range commandmeta.CoreFlags {
 			candidates = append(candidates, name)
 		}
-		candidates = append(candidates, "ontology", "completion", "help")
+		candidates = append(candidates, "ontology", "help")
 	} else if cmd == "ontology" && sub == "" {
 		candidates = strings.Fields("show inventory export validate apply sources articles")
 	} else if cmd == "ontology" && sub == "sources" && action == "" {
 		candidates = strings.Fields("add remove list")
-	} else if cmd == "completion" {
-		candidates = strings.Fields("bash zsh fish powershell")
 	}
 	out := []string{}
 	for _, c := range candidates {
@@ -126,14 +127,14 @@ _gl_complete() {
   COMPREPLY=()
   while IFS= read -r candidate; do
     COMPREPLY+=("$candidate")
-  done < <(gl __complete "${COMP_WORDS[@]:1:COMP_CWORD}")
+  done < <(gl-completion __complete "${COMP_WORDS[@]:1:COMP_CWORD}")
 }
 complete -o default -o bashdefault -F _gl_complete gl
 `,
 	"zsh": `#compdef gl
 _gl_complete() {
   local -a candidates
-  candidates=("${(@f)$(gl __complete "${words[@]:1:$((CURRENT-1))}")}")
+  candidates=("${(@f)$(gl-completion __complete "${words[@]:1:$((CURRENT-1))}")}")
   if [[ -n "${candidates[1]}" ]]; then
     compadd -- "${candidates[@]}"
   else
@@ -145,7 +146,7 @@ compdef _gl_complete gl
 	"fish": `# gl completion for fish
 function __gl_complete
   set -l current (commandline -ct)
-  gl __complete (commandline -opc)[2..-1] "$current"
+  gl-completion __complete (commandline -opc)[2..-1] "$current"
 end
 complete -c gl -a '(__gl_complete)'
 `,
@@ -154,9 +155,23 @@ Register-ArgumentCompleter -Native -CommandName gl -ScriptBlock {
   param($wordToComplete, $commandAst, $cursorPosition)
   $args = @($commandAst.CommandElements | Select-Object -Skip 1 | Where-Object { $_.Extent.EndOffset -lt $cursorPosition -and $_.Extent.Text -ne $wordToComplete } | ForEach-Object { $_.Extent.Text })
   $args += $wordToComplete
-  gl __complete @args | ForEach-Object {
+  gl-completion __complete @args | ForEach-Object {
     [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
   }
 }
 `,
+}
+
+func run(out io.Writer, args []string) error {
+	if len(args) > 0 && args[0] == "__complete" {
+		return complete(out, args[1:])
+	}
+	return completion(out, args)
+}
+
+func main() {
+	if err := run(os.Stdout, os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, "gl-completion:", err)
+		os.Exit(1)
+	}
 }

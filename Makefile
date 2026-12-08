@@ -15,6 +15,7 @@ build-gl:
 	go build -trimpath -o bin/gl ./cmd/gl
 
 build-utils:
+	go build -trimpath -o bin/gl-completion ./cmd/gl-completion
 	go build -trimpath -o bin/gl-export-glyph ./cmd/gl-export-glyph
 	go build -trimpath -o bin/glyph-migrate ./cmd/glyph-migrate
 
@@ -34,7 +35,7 @@ install: build-gl
 	$(call install_commands,gl)
 
 utils: build-utils
-	$(call install_commands,gl-export-glyph glyph-migrate)
+	$(call install_commands,gl-export-glyph glyph-migrate gl-completion)
 
 test:
 	go test ./...

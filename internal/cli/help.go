@@ -3,13 +3,12 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"glyph-lite/internal/commandmeta"
 	"io"
 	"strings"
 )
 
-var commandFlags = map[string]string{
-	"init": "", "export": "", "import": "", "etch": "summary s type t star tag ref graph", "amend": "summary s type t star unstar tag ref append revision", "show": "facet", "list": "facet tag type t star since until today limit", "ask": "facet tag type t since until today limit", "context": "tag budget verbose v", "link": "as", "related": "facet depth direction limit", "forget": "revision", "restore": "revision", "purge": "revision", "deleted": "", "reindex": "force", "skill": "markdown", "doctor": "repair",
-}
+var commandFlags = commandmeta.CoreFlags
 
 const etchHelp = `Usage: gl etch [flags] [TEXT|-]
        gl etch --graph FILE|- [--json]
@@ -105,10 +104,7 @@ func printFlags(w io.Writer, fs *flag.FlagSet, allowed string) {
 	fmt.Fprintf(w, "  %-23s %s\n", "-h, --help", "show help for this command")
 }
 
-var ontologyFlags = map[string]string{
-	"overview": "limit offset connections view tag untagged all-tags", "show": "limit offset connections",
-	"inventory": "limit after body", "export": "", "validate": "review", "apply": "review", "sources": "", "articles": "limit offset",
-}
+var ontologyFlags = commandmeta.OntologyFlags
 
 func ontologyHelp(w io.Writer, fs *flag.FlagSet, pos []string) error {
 	sub := "overview"

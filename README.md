@@ -59,16 +59,31 @@ Go must be available on the sudo PATH for a system install. The installed binary
 needs neither Go nor a package manager to run. Linux is runtime-tested; macOS is
 cross-built. Windows support is not implemented.
 
-Migration utilities are a separate install:
+Optional utilities are a separate install:
 
 ```bash
-make utils          # gl-export-glyph and glyph-migrate → ~/.local/bin
+make utils          # gl-export-glyph, glyph-migrate, gl-completion → ~/.local/bin
 sudo make utils     # same utilities → /usr/local/bin
 ```
 
-Use `make build` to build all three commands into `bin/` without installing them.
+Use `make build` to build all four commands into `bin/` without installing them.
 `BINDIR=/custom/bin` overrides the install directory; `DESTDIR=/staging` supports
 packaging. Re-run the appropriate install target after source changes.
+
+## Shell completion
+
+Shell completion lives in the optional `gl-completion` utility, installed with
+`make utils`. Keep it on your PATH; the shell calls it to suggest commands and
+flags. Enable it for the current Bash session with:
+
+```bash
+source <(gl-completion bash)
+```
+
+Add that line to `~/.bashrc` for future sessions. `gl-completion zsh`,
+`gl-completion fish`, and `gl-completion powershell` print scripts for those
+shells; source the output or save it in your shell's completion directory.
+`gl` itself has no completion commands.
 
 ## Quickstart
 
@@ -130,7 +145,6 @@ use `e-xxxxxxxx`.
 | `gl reindex` | Refresh caches; `--force` rereads all glyph and edge content |
 | `gl export` / `gl import` | Transfer active memory and workflow state as JSON |
 | `gl skill [--markdown]` | Print the complete agent SKILL.md |
-| `gl completion SHELL` | Generate bash, zsh, fish, or PowerShell completion |
 
 Read facets are `id → pin → card → body → neighborhood`; `raw` exposes the full
 record as JSON. Tags describe the topic, refs point outside the graph, and links

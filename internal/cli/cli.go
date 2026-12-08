@@ -38,8 +38,6 @@ Commands:
   import FILE|-                      import into a new store (no init first)
   ontology                           topics, concepts, articles and reviewed imports
   skill [--markdown]                 print the complete agent SKILL.md
-  completion SHELL                   generate shell completion
-  completion SHELL                   generate shell completion
 
 Use gl COMMAND --help for flags.
 Use -- to end flag parsing and treat remaining values as arguments.
@@ -120,16 +118,10 @@ func (a *app) run(args []string) error {
 		return e
 	}
 	if args[0] == "--version" || args[0] == "-v" {
-		_, e := fmt.Fprintln(a.out, "gl 0.1.2")
+		_, e := fmt.Fprintln(a.out, "gl 0.1.3")
 		return e
 	}
 	cmd := args[0]
-	if cmd == "__complete" {
-		return a.complete(args[1:])
-	}
-	if cmd == "completion" {
-		return a.completion(args[1:])
-	}
 	if cmd == "ontology" {
 		a.ontologyCommand = true
 		return a.ontology(args[1:])

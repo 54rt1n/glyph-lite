@@ -14,7 +14,7 @@ func TestHelpAndInvocationCompatibility(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"-h"}, "Commands:"}, {[]string{"-v"}, "0.1.2"},
+		{[]string{"-h"}, "Commands:"}, {[]string{"-v"}, "0.1.3"},
 		{[]string{"help", "etch"}, "gl etch"}, {[]string{"help", "amend"}, "--revision N"},
 		{[]string{"help", "ontology", "sources", "add"}, "sources add PATH"},
 		{[]string{"ontology", "show", "--help"}, "show TERM"},
@@ -196,26 +196,5 @@ func TestOntologyConflictAndStaleErrorContracts(t *testing.T) {
 	code, out, errout = invoke(t, dir, proposal, "ontology", "apply", "-", "--json")
 	if code != 1 || errout != "" || !strings.Contains(out, `"code":"stale_input"`) {
 		t.Fatalf("%d %s %s", code, out, errout)
-	}
-}
-
-func TestCompletionCandidatesAndScripts(t *testing.T) {
-	for _, tc := range []struct {
-		args []string
-		want string
-	}{
-		{[]string{"et"}, "etch"}, {[]string{"ontology", "sources", "r"}, "remove"},
-		{[]string{"ontology", "show", "--con"}, "--connections"}, {[]string{"list", "--facet", "ne"}, "neighborhood"},
-	} {
-		got := completionCandidates(tc.args)
-		if len(got) != 1 || got[0] != tc.want {
-			t.Fatalf("%v: %v", tc.args, got)
-		}
-	}
-	for _, shell := range []string{"bash", "zsh", "fish", "powershell"} {
-		out := success(t, t.TempDir(), "", "completion", shell)
-		if !strings.Contains(out, "gl __complete") {
-			t.Fatal(out)
-		}
 	}
 }

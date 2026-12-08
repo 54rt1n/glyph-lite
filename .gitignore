@@ -5,9 +5,10 @@
 .glyph-lite/cache/
 .glyph-lite/.lock
 .glyph-lite/**/.tmp-*
+.glyph-lite/
 
 .glyph-migration-*/
 codedb.snapshot
-local
 
 /local/
+/reports/
