@@ -12,6 +12,7 @@ func TestCompletionCandidatesAndScripts(t *testing.T) {
 		want string
 	}{
 		{[]string{"et"}, "etch"}, {[]string{"ontology", "sources", "r"}, "remove"},
+		{[]string{"link", "--rem"}, "--remove"},
 		{[]string{"ontology", "show", "--con"}, "--connections"}, {[]string{"list", "--facet", "ne"}, "neighborhood"},
 	} {
 		got := completionCandidates(tc.args)

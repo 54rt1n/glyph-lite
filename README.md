@@ -142,7 +142,7 @@ use `e-xxxxxxxx`.
 | `gl ask` | Rank keyword matches; ID, title, tags, updated date and matching passage by default |
 | `gl list` | Browse recent or filtered memory |
 | `gl show` | Read one glyph; `--facet neighborhood` includes its neighbors |
-| `gl link` | Connect one source to one or more destinations with a typed edge |
+| `gl link` | Connect one source to destinations; `--remove` retracts authored links |
 | `gl related` | Traverse the graph by depth and direction |
 | `gl context` | Orient with counts, starred focus, and recent or topic-specific memory |
 | `gl ontology` | Browse authored topics, concepts, and registered articles |
@@ -156,6 +156,12 @@ use `e-xxxxxxxx`.
 Read facets are `id → pin → card → body → neighborhood`; `raw` exposes the full
 record as JSON. Tags describe the topic, refs point outside the graph, and links
 preserve the direction and label you authored.
+
+Remove a directed relationship with `gl link SRC DST [DST...] --remove --as REL`.
+Without `--as`, removal selects the sole relationship for each pair. Multiple
+labels cause an error listing edge IDs and labels; nothing in the batch is
+removed. Already-absent links are successful no-ops. Glyphs and other relationships
+are preserved. JSON returns `removed` and `absent` arrays.
 
 `gl show ID [ID...]` reads selected glyphs under one store lock, in requested
 order with duplicate IDs omitted. If any read fails, no records are printed.

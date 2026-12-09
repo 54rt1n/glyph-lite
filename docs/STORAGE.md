@@ -27,6 +27,14 @@ deleted records, purged ID reservations, and external article contents require a
 Deleting an ID does not atomically delete all its edge files: traversal ignores
 missing endpoints, and `doctor --repair` removes dangling edges.
 
+`gl link --remove` removes selected directed links through the recovery journal
+under the store lock. All destinations are resolved before committing; an
+ambiguous pair aborts the batch. Missing links are harmless retries. Recovery
+finishes interrupted removals before subsequent cooperating reads or writes and
+refuses to delete an externally replaced edge. Glyph records are unchanged;
+derived adjacency and local ontology refresh, and affected imported evidence
+becomes stale. Removal does not retain a separate edge tombstone.
+
 An error after rename can mean the mutation took effect. Inspect the current
 revision before retrying. OS locks release when a process exits; never manually
 remove an active lock file. `doctor` validates live glyphs, links, the curated

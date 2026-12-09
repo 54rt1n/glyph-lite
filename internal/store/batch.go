@@ -61,6 +61,7 @@ type BatchResult struct {
 	Aliases map[string]string `json:"aliases"`
 }
 type batchJournal struct {
+	RemoveEdges  []Edge   `json:"remove_edges,omitempty"`
 	ClearDeleted []string `json:"clear_deleted,omitempty"`
 	Version      int      `json:"version"`
 	Glyphs       []Glyph  `json:"glyphs"`
@@ -252,6 +253,28 @@ func (s *Store) replayBatchLocked(j batchJournal, hook func(int) error) error {
 			return fmt.Errorf("invalid journal edge")
 		}
 	}
+	// Validate every removal before replay changes any files. A missing file is
+	// already applied; a replaced file must not be deleted during recovery.
+	for _, edge := range j.RemoveEdges {
+		if !validEdge(edge) {
+			return fmt.Errorf("invalid removal journal edge")
+		}
+		path := filepath.Join(s.Dir, "links", edgeID(edge)+".json")
+		b, err := readRegularFile(path)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		var current Edge
+		if err := decodeJSON(b, &current); err != nil {
+			return err
+		}
+		if !reflect.DeepEqual(current, edge) {
+			return fmt.Errorf("batch recovery conflicts with %s", path)
+		}
+	}
 	for _, id := range j.ClearDeleted {
 		if !validID(id) {
 			return fmt.Errorf("invalid restore journal")
@@ -301,6 +324,18 @@ func (s *Store) replayBatchLocked(j batchJournal, hook func(int) error) error {
 	for _, edge := range j.Edges {
 		if e := write(filepath.Join(s.Dir, "links", edgeID(edge)+".json"), edge); e != nil {
 			return e
+		}
+	}
+	for _, edge := range j.RemoveEdges {
+		if err := os.Remove(filepath.Join(s.Dir, "links", edgeID(edge)+".json")); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		matchedDirs[filepath.Join(s.Dir, "links")] = true
+		i++
+		if hook != nil {
+			if err := hook(i); err != nil {
+				return err
+			}
 		}
 	}
 	// Matching files may have been renamed just before a crash. Make their

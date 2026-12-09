@@ -118,7 +118,7 @@ func (a *app) run(args []string) error {
 		return e
 	}
 	if args[0] == "--version" || args[0] == "-v" {
-		_, e := fmt.Fprintln(a.out, "gl 0.2.0")
+		_, e := fmt.Fprintln(a.out, "gl 0.2.1")
 		return e
 	}
 	cmd := args[0]
@@ -138,7 +138,7 @@ func (a *app) run(args []string) error {
 	var tags, refs array
 	var summary, typ, facet, rel, direction, since, until, graph string
 	var revision, limit, depth, budget int
-	var star, unstar, appendBody, today, force, verbose, repair, markdown bool
+	var star, unstar, appendBody, today, force, verbose, repair, markdown, remove bool
 	flags := map[string]bool{}
 	for _, n := range strings.Fields(names) {
 		flags[n] = true
@@ -180,6 +180,7 @@ func (a *app) run(args []string) error {
 	boolean("unstar", &unstar, "remove star")
 	boolean("append", &appendBody, "append body")
 	boolean("today", &today, "created today")
+	boolean("remove", &remove, "remove matching directed links")
 	boolean("repair", &repair, "remove dangling links and abandoned temporary files")
 	boolean("force", &force, "rebuild every cache entry")
 	boolean("verbose", &verbose, "include context inventory")
@@ -529,6 +530,31 @@ func (a *app) run(args []string) error {
 	case "link":
 		if e = need(2, len(pos)); e != nil {
 			return e
+		}
+		if remove {
+			if !seen["as"] {
+				rel = ""
+			} else if strings.TrimSpace(rel) == "" {
+				return fmt.Errorf("empty relation")
+			}
+			result, err := s.RemoveLinks(pos[0], pos[1:], rel)
+			if err != nil {
+				return err
+			}
+			if a.json {
+				return a.emit(result)
+			}
+			for _, edge := range result.Removed {
+				if _, err := fmt.Fprintf(a.out, "removed %s -%s-> %s\n", edge.Src, safe(edge.Rel), edge.Dst); err != nil {
+					return err
+				}
+			}
+			for _, edge := range result.Absent {
+				if _, err := fmt.Fprintf(a.out, "not present: %s -%s-> %s\n", edge.Src, safe(edge.Rel), edge.Dst); err != nil {
+					return err
+				}
+			}
+			return nil
 		}
 		links := []store.GraphLink{}
 		for _, dst := range pos[1:] {
