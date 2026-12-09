@@ -311,8 +311,21 @@ func (s *Store) Context(tag string) (Stats, []Glyph, []Glyph, error) {
 	order(focus, false)
 	order(recent, tag != "")
 	stats.FocusTotal = len(focus)
-	if len(recent) > 5 {
-		recent = recent[:5]
+	if len(recent) > 9 {
+		recent = recent[:9]
+	}
+	// Cached metadata carries only a 200-rune body preview. Untitled context
+	// entries need a longer fallback; load only the selected untitled records.
+	for _, entries := range [][]Glyph{focus, recent} {
+		for i, g := range entries {
+			if g.Summary == "" {
+				full, err := s.getLocked(g.ID)
+				if err != nil {
+					return stats, nil, nil, err
+				}
+				entries[i].Body = preview(full.Body, 250)
+			}
+		}
 	}
 	return stats, focus, recent, nil
 }

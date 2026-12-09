@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 )
 
 type TopicQuery struct {
@@ -20,12 +21,13 @@ type TopicQuery struct {
 }
 
 type AuthoredEntry struct {
-	ID            string   `json:"id"`
-	Summary       string   `json:"summary"`
-	SummarySource string   `json:"summary_source,omitempty"`
-	Type          string   `json:"type,omitempty"`
-	Starred       bool     `json:"starred"`
-	Tags          []string `json:"tags,omitempty"`
+	ID            string    `json:"id"`
+	Summary       string    `json:"summary"`
+	SummarySource string    `json:"summary_source,omitempty"`
+	Type          string    `json:"type,omitempty"`
+	Starred       bool      `json:"starred"`
+	Tags          []string  `json:"tags,omitempty"`
+	Created       time.Time `json:"created_at"`
 }
 
 type AuthoredConnection struct {
@@ -111,7 +113,7 @@ func (s *Store) AuthoredTopics(q TopicQuery) (TopicReport, error) {
 			summary = ""
 			origin = "first_body_line"
 		}
-		entries[id] = AuthoredEntry{ID: id, Summary: summary, SummarySource: origin, Type: g.Type, Starred: g.Starred, Tags: g.Tags}
+		entries[id] = AuthoredEntry{ID: id, Summary: summary, SummarySource: origin, Type: g.Type, Starred: g.Starred, Tags: g.Tags, Created: g.Created}
 		r.GlyphCount++
 		if len(g.Tags) == 0 {
 			r.UntaggedCount++

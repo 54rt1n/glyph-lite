@@ -65,7 +65,7 @@ var commandDescription = map[string]string{
 	"show":    "Read one glyph by ID. Use --facet neighborhood for the full root and neighbor pins.",
 	"list":    "List recent or filtered glyphs. Pins are the default disclosure level.",
 	"ask":     "Search memory using keywords. Quote a multi-word QUERY as one argument.\nDefault snippet: ID, summary, tags, updated date and matching passage. Use --facet pin for compact listings.",
-	"context": "Orient with store counts, all starred focus, and five additional recent pins.\nUse --tag TOPIC for scoped counts and standing decisions; --verbose adds inventory.",
+	"context": "Orient with store counts, starred focus, and up to nine recent entries, with tags, creation dates and titles.\nUse --tag TOPIC for scoped counts and standing decisions; --verbose adds inventory.",
 	"link":    "Connect SRC to one or more DST glyph IDs in one batch.\nExample: gl link g-a1b2 g-c3d4 g-e5f6 --as supports",
 	"related": "Traverse a rooted relationship tree, including direction and repeated nodes.\n--limit counts the root; --depth counts edges from the root.",
 	"forget":  "Delete a glyph using its current revision. The body is retained for restore.",

@@ -172,7 +172,7 @@ func (a *app) ontology(args []string) error {
 		if a.json {
 			return a.emit(r)
 		}
-		printArticleReport(a.out, r, true)
+		printArticleReport(a.out, r)
 		return nil
 	}
 	term := ""
@@ -220,7 +220,7 @@ func (a *app) ontology(args []string) error {
 		if a.json {
 			return a.emit(ar)
 		}
-		printArticleReport(a.out, ar, true)
+		printArticleReport(a.out, ar)
 		return nil
 	}
 	if term == "" {
@@ -233,7 +233,7 @@ func (a *app) ontology(args []string) error {
 		}
 		printOntology(a.out, r)
 		if ar.Registered > 0 {
-			printArticleReport(a.out, ar, true)
+			printArticleReport(a.out, ar)
 		}
 		return nil
 	}

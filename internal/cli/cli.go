@@ -25,7 +25,7 @@ Commands:
   show ID [--facet body]             read one glyph
   list [--tag TAG] [--facet pin]     recent or filtered glyphs
   ask QUERY [--facet snippet]        BM25 search with matching passages
-  context [--tag TAG]                counts, starred focus, recent/standing pins
+  context [--tag TAG]                counts, starred focus, recent/standing entries
   link SRC DST [DST...] --as REL     create a typed edge
   related ID [--depth N]             traverse incoming/outgoing links
   forget ID --revision N             delete a glyph

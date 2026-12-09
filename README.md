@@ -174,7 +174,22 @@ the excerpt budget; untagged notes have no brackets.
 `purge` removes the retained body and reserves its ID. Purging does not remove
 copies from Git history or backups.
 
+`gl context` shows starred focus and up to nine nonstarred recent entries, with
+authored tags, creation dates, and complete authored titles. Untitled entries
+use up to 250 runes of body text. Section headings show the displayed count and
+eligible total. Recent entries are ordered by creation date, newest first;
+tag-scoped standing entries put decisions first. JSON entries include creation
+and update timestamps, with shown/total/truncated fields for recent or standing.
+An explicit text `--budget` can show fewer entries; it does not shorten titles.
+
 ## Ontology and articles
+
+Ontology views wrap full names and connection labels, with provenance and tags
+after the content. Authored glyph entries include creation dates after their IDs.
+Empty sections and navigation commands are omitted; shown/total counts remain
+visible, with pagination and evidence-expansion guidance in `gl skill`.
+Source excerpts stay bounded,
+and local/imported freshness remains separate.
 
 ```bash
 gl ontology                          # authored tag directory
