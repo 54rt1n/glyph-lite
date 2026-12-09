@@ -82,6 +82,26 @@ func shapes(f string, gs []store.Glyph) []any {
 	return out
 }
 
+type searchSnippet struct {
+	ID      string    `json:"id"`
+	Summary string    `json:"summary"`
+	Tags    []string  `json:"tags,omitempty"`
+	Updated time.Time `json:"updated_at"`
+	Excerpt string    `json:"excerpt"`
+}
+
+func searchSnippets(gs []store.Glyph, query string) []searchSnippet {
+	out := make([]searchSnippet, 0, len(gs))
+	for _, g := range gs {
+		updated := g.Updated
+		if updated.IsZero() {
+			updated = g.Created
+		}
+		out = append(out, searchSnippet{ID: g.ID, Summary: g.Summary, Tags: g.Tags, Updated: updated, Excerpt: store.SearchExcerpt(g.Body, query, 320)})
+	}
+	return out
+}
+
 // Preserve content in JSON; remove terminal control characters only in human views.
 func safe(s string) string {
 	return strings.Map(func(r rune) rune {
@@ -217,7 +237,11 @@ func (a *app) traverse(s *store.Store, id string, depth, limit int, direction, f
 		return a.emit(out)
 	}
 	if t.Truncated {
-		fmt.Fprintln(a.err, "traversal truncated; raise --limit")
+		nextLimit := limit * 2
+		if nextLimit < limit {
+			nextLimit = int(^uint(0) >> 1)
+		}
+		fmt.Fprintf(a.err, "traversal truncated; continue with `gl related %s --depth %d --direction %s --facet %s --limit %d`\n", id, depth, direction, facet, nextLimit)
 	}
 	if len(t.Edges) == 0 && depth > 0 && !t.Truncated {
 		fmt.Fprintf(a.err, "no links yet — `gl link %s <other-id> --as related`\n", id)
@@ -364,8 +388,12 @@ func humanAgo(t time.Time) string {
 const AgentInstructions = `Use gl for durable project memory in .glyph-lite.
 Start with gl context; use gl context --tag TOPIC when the topic is known.
 Find candidates with gl ask QUERY or gl list --facet card; read details with gl show ID.
+Default ask results show ID, summary, tags, updated date and a match-centered body excerpt; use gl show ID for the complete evidence. Use --facet pin for compact listings.
+Cards preview only the opening 200 runes; use gl show ID to inspect later evidence and qualifications.
 Use --json (or GL_FORMAT=json) for stable machine-readable output.
 Use gl etch --summary LABEL --tag TOPIC TEXT to create memory.
+Write summaries in the language of the task the memory answers; retain distinguishing identifiers and qualifications.
+When a known answer ranks poorly, check vocabulary in its summary and body before changing search settings; verify any edit with the original query and a differently worded question.
 Read revision from show/list before gl amend ID --revision N or gl forget ID --revision N.
 On revision_conflict, reread and reconcile; never blindly overwrite.
 Amend tags and refs with signed values: --tag +topic --tag -old.

@@ -24,7 +24,7 @@ Commands:
   amend ID [TEXT] --revision N       patch a glyph with compare-and-swap
   show ID [--facet body]             read one glyph
   list [--tag TAG] [--facet pin]     recent or filtered glyphs
-  ask QUERY [--facet pin]            BM25 keyword search
+  ask QUERY [--facet snippet]        BM25 search with matching passages
   context [--tag TAG]                counts, starred focus, recent/standing pins
   link SRC DST [DST...] --as REL     create a typed edge
   related ID [--depth N]             traverse incoming/outgoing links
@@ -118,7 +118,7 @@ func (a *app) run(args []string) error {
 		return e
 	}
 	if args[0] == "--version" || args[0] == "-v" {
-		_, e := fmt.Fprintln(a.out, "gl 0.1.3")
+		_, e := fmt.Fprintln(a.out, "gl 0.2.0")
 		return e
 	}
 	cmd := args[0]
@@ -163,7 +163,7 @@ func (a *app) run(args []string) error {
 	str("s", &summary, "", "summary alias")
 	str("type", &typ, "", "glyph kind")
 	str("t", &typ, "", "type alias")
-	str("facet", &facet, "", "id, pin, card, body, raw, neighborhood")
+	str("facet", &facet, "", "id, pin, card, body, raw, neighborhood; snippet for ask")
 	str("as", &rel, "related", "edge relation")
 	str("direction", &direction, "both", "both, in, out")
 	str("since", &since, "", "inclusive creation date")
@@ -602,7 +602,12 @@ func (a *app) run(args []string) error {
 		} else if e = need(0, 0); e != nil {
 			return e
 		}
-		facet, e = validFacet(facet, "pin")
+		if cmd == "ask" && facet == "" {
+			facet = "snippet"
+		}
+		if cmd != "ask" || facet != "snippet" {
+			facet, e = validFacet(facet, "pin")
+		}
 		if e != nil {
 			return e
 		}
@@ -630,7 +635,7 @@ func (a *app) run(args []string) error {
 		if !f.Until.IsZero() && !f.Since.IsZero() && !f.Since.Before(f.Until) {
 			return errors.New("since must be before until")
 		}
-		gs, total, e := s.Query(query, f, facet == "body" || facet == "raw" || facet == "neighborhood")
+		gs, total, e := s.Query(query, f, facet == "body" || facet == "raw" || facet == "neighborhood" || facet == "snippet")
 		if e != nil {
 			return e
 		}
@@ -640,7 +645,11 @@ func (a *app) run(args []string) error {
 			if cmd == "ask" {
 				key = "hits"
 			}
-			out[key] = shapes(facet, gs)
+			if facet == "snippet" {
+				out[key] = searchSnippets(gs, query)
+			} else {
+				out[key] = shapes(facet, gs)
+			}
 			return a.emit(out)
 		}
 		if len(gs) == 0 {
@@ -652,6 +661,22 @@ func (a *app) run(args []string) error {
 		}
 		if len(gs) < total {
 			fmt.Fprintf(a.err, "showing %d of %d; raise --limit\n", len(gs), total)
+		}
+		if facet == "snippet" {
+			for _, hit := range searchSnippets(gs, query) {
+				title := hit.Summary
+				if title == "" {
+					title = "(untitled)"
+				}
+				header := hit.ID
+				if len(hit.Tags) > 0 {
+					header += "  [" + strings.Join(hit.Tags, ", ") + "]"
+				}
+				if _, e := fmt.Fprintf(a.out, "%s  %s  Updated %s\n    %s\n", safe(header), safe(title), hit.Updated.Format("2006-01-02"), safe(strings.ReplaceAll(hit.Excerpt, "\n", "\n    "))); e != nil {
+					return e
+				}
+			}
+			return nil
 		}
 		return a.render(facet, gs)
 	}

@@ -75,6 +75,9 @@ func completionCandidates(args []string) []string {
 		switch previous {
 		case "--facet":
 			candidates = strings.Fields("id pin card body neighborhood raw")
+			if cmd == "ask" {
+				candidates = append(candidates, "snippet")
+			}
 		case "--direction":
 			candidates = strings.Fields("both in out")
 		case "--view":

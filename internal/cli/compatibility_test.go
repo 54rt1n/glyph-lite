@@ -14,7 +14,7 @@ func TestHelpAndInvocationCompatibility(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"-h"}, "Commands:"}, {[]string{"-v"}, "0.1.3"},
+		{[]string{"-h"}, "Commands:"}, {[]string{"-v"}, "0.2.0"},
 		{[]string{"help", "etch"}, "gl etch"}, {[]string{"help", "amend"}, "--revision N"},
 		{[]string{"help", "ontology", "sources", "add"}, "sources add PATH"},
 		{[]string{"ontology", "show", "--help"}, "show TERM"},

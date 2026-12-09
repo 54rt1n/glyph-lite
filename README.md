@@ -87,6 +87,13 @@ shells; source the output or save it in your shell's completion directory.
 
 ## Quickstart
 
+`gl skill` prints agent instructions; it does not register or load them for an
+agent. Add the following to the project's agent startup instructions (for
+example, `AGENTS.md`), and ensure your agent reads that file:
+
+> Before reading or writing project memory, run `gl skill` once per session
+> and follow its current instructions.
+
 Run in the project where you want memory:
 
 ```bash
@@ -132,7 +139,7 @@ use `e-xxxxxxxx`.
 | `gl init` | Create the project store |
 | `gl etch` | Write a glyph; `--graph FILE` writes a batch of glyphs and links |
 | `gl amend` | Revise body, summary, type, tags, refs, or focus using an expected revision |
-| `gl ask` | Rank keyword matches; pins by default |
+| `gl ask` | Rank keyword matches; ID, title, tags, updated date and matching passage by default |
 | `gl list` | Browse recent or filtered memory |
 | `gl show` | Read one glyph; `--facet neighborhood` includes its neighbors |
 | `gl link` | Connect one source to one or more destinations with a typed edge |
@@ -149,6 +156,19 @@ use `e-xxxxxxxx`.
 Read facets are `id → pin → card → body → neighborhood`; `raw` exposes the full
 record as JSON. Tags describe the topic, refs point outside the graph, and links
 preserve the direction and label you authored.
+
+`ask` defaults to its `snippet` facet: the title is the glyph summary, the date
+is its last update, and the excerpt surrounds body matches using the same token
+rules as search. It selects a contiguous window with the most distinct query
+terms, keeps sentence boundaries where possible, and marks omissions with `…`.
+The passage contains at most 320 source runes plus omission markers. Matches
+only in the summary or tags fall back to an opening passage. Use `gl show ID`
+for the full note and its qualifications; an excerpt is not a complete answer.
+`gl ask QUERY --facet pin` retains the previous compact listing; explicit
+`card`, `body`, and other existing facets retain their formats. Default JSON
+hits now contain `id`, `summary`, `updated_at`, and `excerpt`, plus `tags` when
+present. Authored tags appear in brackets immediately after the ID and do not consume
+the excerpt budget; untagged notes have no brackets.
 
 `forget` retains the body on disk. `restore` publishes it with a new revision;
 `purge` removes the retained body and reserves its ID. Purging does not remove

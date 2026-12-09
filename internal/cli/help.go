@@ -64,7 +64,7 @@ var commandDescription = map[string]string{
 	"amend":   "Update an existing glyph. Read ID's current revision with gl show ID --json.\nUse --tag +TAG/-TAG and --ref +kind:target/-kind:target to add/remove metadata.\nUse --append TEXT to keep the old body and append after a blank line.",
 	"show":    "Read one glyph by ID. Use --facet neighborhood for the full root and neighbor pins.",
 	"list":    "List recent or filtered glyphs. Pins are the default disclosure level.",
-	"ask":     "Search memory using keywords. Quote a multi-word QUERY as one argument.",
+	"ask":     "Search memory using keywords. Quote a multi-word QUERY as one argument.\nDefault snippet: ID, summary, tags, updated date and matching passage. Use --facet pin for compact listings.",
 	"context": "Orient with store counts, all starred focus, and five additional recent pins.\nUse --tag TOPIC for scoped counts and standing decisions; --verbose adds inventory.",
 	"link":    "Connect SRC to one or more DST glyph IDs in one batch.\nExample: gl link g-a1b2 g-c3d4 g-e5f6 --as supports",
 	"related": "Traverse a rooted relationship tree, including direction and repeated nodes.\n--limit counts the root; --depth counts edges from the root.",
