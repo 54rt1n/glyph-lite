@@ -157,6 +157,17 @@ Read facets are `id → pin → card → body → neighborhood`; `raw` exposes t
 record as JSON. Tags describe the topic, refs point outside the graph, and links
 preserve the direction and label you authored.
 
+`gl show ID [ID...]` reads selected glyphs under one store lock, in requested
+order with duplicate IDs omitted. If any read fails, no records are printed.
+The default retains full bodies and metadata. JSON keeps the `glyph` envelope
+for one requested ID and uses `glyphs` for multiple requested IDs.
+`--facet neighborhood` takes one ID.
+
+`related` follows authored links in both directions to depth 2 by default, with
+a limit of 20 glyphs including the root. Use `--depth 1` for direct neighbors
+or `--depth 3` for another hop. Shortcuts `-1` through `-5` select the corresponding
+depth; for example, `gl related ID -3`. The last depth option wins.
+
 `ask` defaults to its `snippet` facet: the title is the glyph summary, the date
 is its last update, and the excerpt surrounds body matches using the same token
 rules as search. It selects a contiguous window with the most distinct query

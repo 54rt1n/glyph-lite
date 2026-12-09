@@ -174,7 +174,7 @@ func (a *app) run(args []string) error {
 		defaultLimit = 10
 	}
 	integer("limit", &limit, defaultLimit, "maximum results; 0 unlimited")
-	integer("depth", &depth, 1, "traversal edge depth")
+	integer("depth", &depth, 2, "traversal edge depth")
 	integer("budget", &budget, 0, "text context word budget; 0 unlimited")
 	boolean("star", &star, "star glyph/filter starred")
 	boolean("unstar", &unstar, "remove star")
@@ -447,7 +447,7 @@ func (a *app) run(args []string) error {
 		}
 		return e
 	case "show":
-		if e = need(1, 1); e != nil {
+		if e = need(1, len(pos)); e != nil {
 			return e
 		}
 		facet, e = validFacet(facet, "body")
@@ -455,16 +455,22 @@ func (a *app) run(args []string) error {
 			return e
 		}
 		if facet == "neighborhood" {
+			if e = need(1, 1); e != nil {
+				return fmt.Errorf("show --facet neighborhood requires one ID")
+			}
 			return a.traverse(s, pos[0], 1, 11, "both", facet)
 		}
-		g, e := s.Get(pos[0])
+		gs, e := s.GetMany(pos)
 		if e != nil {
 			return e
 		}
 		if a.json {
-			return a.emit(map[string]any{"facet": facet, "glyph": shape(facet, g)})
+			if len(pos) == 1 {
+				return a.emit(map[string]any{"facet": facet, "glyph": shape(facet, gs[0])})
+			}
+			return a.emit(map[string]any{"facet": facet, "glyphs": shapes(facet, gs)})
 		}
-		return a.render(facet, []store.Glyph{g})
+		return a.render(facet, gs)
 	case "deleted":
 		if e = need(0, 0); e != nil {
 			return e
@@ -691,6 +697,10 @@ func splitFlags(fs *flag.FlagSet, args []string) (opts, pos []string, err error)
 		}
 		if a == "-" || !strings.HasPrefix(a, "-") {
 			pos = append(pos, a)
+			continue
+		}
+		if fs.Name() == "related" && len(a) == 2 && a[1] >= '1' && a[1] <= '5' {
+			opts = append(opts, "--depth="+a[1:])
 			continue
 		}
 		name := strings.TrimLeft(strings.SplitN(a, "=", 2)[0], "-")

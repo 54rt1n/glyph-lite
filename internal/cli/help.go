@@ -54,7 +54,7 @@ Flags:
 
 var commandUsage = map[string]string{
 	"init": "init", "etch": "etch [TEXT|-]", "amend": "amend ID [TEXT|-] --revision N",
-	"show": "show ID", "list": "list", "ask": "ask QUERY", "context": "context",
+	"show": "show ID [ID...]", "list": "list", "ask": "ask QUERY", "context": "context",
 	"link": "link SRC DST [DST...]", "related": "related ID", "forget": "forget ID --revision N",
 	"deleted": "deleted", "restore": "restore ID --revision N", "purge": "purge ID --revision N",
 	"reindex": "reindex", "doctor": "doctor", "export": "export", "import": "import FILE|-", "skill": "skill",
@@ -62,12 +62,12 @@ var commandUsage = map[string]string{
 var commandDescription = map[string]string{
 	"init":    "Create .glyph-lite in the current directory.",
 	"amend":   "Update an existing glyph. Read ID's current revision with gl show ID --json.\nUse --tag +TAG/-TAG and --ref +kind:target/-kind:target to add/remove metadata.\nUse --append TEXT to keep the old body and append after a blank line.",
-	"show":    "Read one glyph by ID. Use --facet neighborhood for the full root and neighbor pins.",
+	"show":    "Read selected glyphs in requested order, omitting duplicate IDs. No output if any ID fails.\nJSON uses glyph for one requested ID, glyphs for multiple IDs.\nUse --facet neighborhood with one ID for the full root and neighbor pins.",
 	"list":    "List recent or filtered glyphs. Pins are the default disclosure level.",
 	"ask":     "Search memory using keywords. Quote a multi-word QUERY as one argument.\nDefault snippet: ID, summary, tags, updated date and matching passage. Use --facet pin for compact listings.",
 	"context": "Orient with store counts, starred focus, and up to nine recent entries, with tags, creation dates and titles.\nUse --tag TOPIC for scoped counts and standing decisions; --verbose adds inventory.",
 	"link":    "Connect SRC to one or more DST glyph IDs in one batch.\nExample: gl link g-a1b2 g-c3d4 g-e5f6 --as supports",
-	"related": "Traverse a rooted relationship tree, including direction and repeated nodes.\n--limit counts the root; --depth counts edges from the root.",
+	"related": "Traverse a rooted relationship tree, including direction and repeated nodes.\n--limit counts the root; --depth counts edges from the root.\n-1 through -5 are shortcuts for --depth 1 through --depth 5; the last depth option wins.",
 	"forget":  "Delete a glyph using its current revision. The body is retained for restore.",
 	"deleted": "List retained deletions, their revisions, and purged ID reservations.",
 	"restore": "Restore a retained glyph with a new revision. Read the revision from gl deleted.",

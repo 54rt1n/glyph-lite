@@ -117,6 +117,68 @@ func TestTraversalAndLazyFacets(t *testing.T) {
 	}
 }
 
+func TestRelatedDefaultDepthAndOverrides(t *testing.T) {
+	dir := t.TempDir()
+	s, err := store.Init(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := make([]string, 6)
+	for i := range ids {
+		g, err := s.Put(store.Glyph{Body: "chain node"}, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids[i] = g.ID
+	}
+	for i := 1; i < len(ids); i++ {
+		if err := s.Link(ids[i-1], ids[i], "supports"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		name  string
+		flags []string
+		want  int
+	}{
+		{"default", nil, 3},
+		{"direct", []string{"--depth", "1"}, 2},
+		{"expanded", []string{"--depth", "3"}, 4},
+		{"short1", []string{"-1"}, 2},
+		{"short2", []string{"-2"}, 3},
+		{"short3", []string{"-3"}, 4},
+		{"short4", []string{"-4"}, 5},
+		{"short5", []string{"-5"}, 6},
+		{"short-last", []string{"--depth", "1", "-4"}, 5},
+		{"long-last", []string{"-5", "--depth", "1"}, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			args := append([]string{"related", ids[0], "--json"}, tc.flags...)
+			raw := success(t, dir, "", args...)
+			var walk struct {
+				Nodes []store.Glyph `json:"nodes"`
+			}
+			if err := json.Unmarshal([]byte(raw), &walk); err != nil {
+				t.Fatal(err)
+			}
+			if len(walk.Nodes) != tc.want || walk.Nodes[tc.want-1].ID != ids[tc.want-1] {
+				t.Fatal(raw)
+			}
+		})
+	}
+	for _, args := range [][]string{
+		{"related", ids[0], "--depth", "-3"},
+		{"related", ids[0], "--limit", "-3"},
+		{"related", ids[0], "-6"},
+		{"related", ids[0], "--", "-3"},
+		{"show", ids[0], "-3"},
+	} {
+		if code, _, _ := invoke(t, dir, "", args...); code == 0 {
+			t.Fatalf("unexpectedly accepted %v", args)
+		}
+	}
+}
+
 func TestNoOpAmendAndImportCLI(t *testing.T) {
 	dir := t.TempDir()
 	s, e := store.Init(dir)

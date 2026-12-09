@@ -84,6 +84,9 @@ func completionCandidates(args []string) []string {
 			candidates = strings.Fields("topics concepts")
 		}
 	} else if strings.HasPrefix(prefix, "-") {
+		if cmd == "related" {
+			candidates = append(candidates, "-1", "-2", "-3", "-4", "-5")
+		}
 		flags := "json help"
 		if cmd == "" {
 			flags += " version"

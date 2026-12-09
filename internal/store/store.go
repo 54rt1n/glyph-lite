@@ -155,6 +155,31 @@ func (s *Store) Get(id string) (Glyph, error) {
 	defer unlock()
 	return s.getLocked(id)
 }
+
+// GetMany reads distinct IDs in first-requested order under one store lock.
+// Any failed read discards the entire result.
+func (s *Store) GetMany(ids []string) ([]Glyph, error) {
+	unlock, err := s.lock()
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	result := []Glyph{}
+	seen := map[string]bool{}
+	for _, id := range ids {
+		if seen[id] {
+			continue
+		}
+		g, err := s.getLocked(id)
+		if err != nil {
+			return nil, err
+		}
+		seen[id] = true
+		result = append(result, g)
+	}
+	return result, nil
+}
+
 func (s *Store) getLocked(id string) (Glyph, error) {
 	var g Glyph
 	p, e := s.path(id)
